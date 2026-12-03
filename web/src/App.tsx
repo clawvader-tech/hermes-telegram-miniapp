@@ -48,6 +48,26 @@ export default function App() {
   const initialRef = useRef(true);
 
   useEffect(() => {
+    const tg = (window as unknown as { Telegram?: { WebApp?: Record<string, unknown> } }).Telegram?.WebApp as
+      | {
+          ready?: () => void;
+          setHeaderColor?: (color: string) => void;
+          setBackgroundColor?: (color: string) => void;
+          setBottomBarColor?: (color: string) => void;
+        }
+      | undefined;
+    if (!tg) return;
+    try {
+      tg.ready?.();
+      tg.setHeaderColor?.("#041C1C");
+      tg.setBackgroundColor?.("#041C1C");
+      tg.setBottomBarColor?.("#041C1C");
+    } catch {
+      // Ignore on unsupported Telegram client versions
+    }
+  }, []);
+
+  useEffect(() => {
     if (initialRef.current) {
       initialRef.current = false;
       return;
@@ -59,26 +79,33 @@ export default function App() {
   const isFullHeight = FULL_HEIGHT_PAGES.has(page);
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
+    <div
+      className={`flex flex-col bg-background text-foreground ${
+        isFullHeight ? "h-[var(--app-height)] overflow-hidden" : "min-h-[var(--app-height)]"
+      }`}
+    >
       <div className="noise-overlay" />
       <div className="warm-glow" />
 
       {/* Header */}
-      <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-sm">
+      <header
+        className="sticky top-0 z-40 shrink-0 border-b border-border bg-background/90 backdrop-blur-sm"
+        style={{ paddingTop: "var(--app-safe-top)" }}
+      >
         <div className="mx-auto flex h-12 max-w-[1400px] items-stretch">
-          <div className="flex items-center border-r border-border px-5 shrink-0">
+          <div className="hidden md:flex items-center border-r border-border px-5 shrink-0">
             <span className="font-collapse text-xl font-bold tracking-wider uppercase blend-lighter">
-              Hermes<br className="hidden sm:inline" /><span className="sm:hidden"> </span>Agent
+              Hermes<br />Agent
             </span>
           </div>
 
-          <nav className="flex items-stretch overflow-x-auto scrollbar-none">
+          <nav className="flex flex-1 min-w-0 items-stretch overflow-x-auto overscroll-x-contain scrollbar-none">
             {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 type="button"
                 onClick={() => setPage(id)}
-                className={`group relative inline-flex items-center gap-1.5 border-r border-border px-4 py-2 font-display text-[0.8rem] tracking-[0.12em] uppercase whitespace-nowrap transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
+                className={`group relative inline-flex items-center gap-1.5 border-r border-border px-3 sm:px-4 py-2 font-display text-[0.8rem] tracking-[0.12em] uppercase whitespace-nowrap transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
                   page === id
                     ? "text-foreground"
                     : "text-muted-foreground hover:text-foreground"
@@ -94,8 +121,8 @@ export default function App() {
             ))}
           </nav>
 
-          <div className="ml-auto flex items-center px-4 text-muted-foreground">
-            <span className="font-display text-[0.7rem] tracking-[0.15em] uppercase opacity-50">
+          <div className="hidden md:flex ml-auto items-center px-4 text-muted-foreground shrink-0">
+            <span className="font-display text-[0.7rem] tracking-[0.15em] uppercase whitespace-nowrap opacity-50">
               Web UI
             </span>
           </div>
@@ -104,22 +131,29 @@ export default function App() {
 
       <main
         key={animKey}
-        className={`relative z-2 mx-auto w-full max-w-[1400px] ${isFullHeight ? "flex-1" : "flex-1 px-6 py-8"}`}
+        className={`relative z-2 mx-auto w-full max-w-[1400px] ${
+          isFullHeight ? "flex-1 min-h-0 flex flex-col overflow-hidden" : "flex-1 px-4 sm:px-6 py-6 sm:py-8"
+        }`}
         style={isFullHeight ? undefined : { animation: "fade-in 150ms ease-out" }}
       >
         <PageComponent />
       </main>
 
-      <footer className="relative z-2 border-t border-border">
-        <div className="mx-auto flex max-w-[1400px] items-center justify-between px-6 py-3">
-          <span className="font-display text-[0.8rem] tracking-[0.12em] uppercase opacity-50">
-            Hermes Agent
-          </span>
-          <span className="font-display text-[0.7rem] tracking-[0.15em] uppercase text-foreground/40">
-            Nous Research
-          </span>
-        </div>
-      </footer>
+      {!isFullHeight && (
+        <footer
+          className="relative z-2 border-t border-border"
+          style={{ paddingBottom: "var(--app-safe-bottom)" }}
+        >
+          <div className="mx-auto flex max-w-[1400px] items-center justify-between px-6 py-3">
+            <span className="font-display text-[0.8rem] tracking-[0.12em] uppercase opacity-50">
+              Hermes Agent
+            </span>
+            <span className="font-display text-[0.7rem] tracking-[0.15em] uppercase text-foreground/40">
+              Nous Research
+            </span>
+          </div>
+        </footer>
+      )}
     </div>
   );
 }
