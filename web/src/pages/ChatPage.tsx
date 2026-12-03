@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { Send, StopCircle, Paperclip, X } from "lucide-react";
+import { Send, StopCircle, Paperclip, X, Plus } from "lucide-react";
 import { api } from "@/lib/api";
 import type { ModelInfo } from "@/lib/api";
 import { Markdown } from "@/components/Markdown";
@@ -11,10 +11,16 @@ interface ChatMsg {
   content: string;
 }
 
-export default function ChatPage() {
+interface ChatPageProps {
+  activeSession?: { id: string; title?: string | null } | null;
+  onSessionChange?: (session: { id: string; title?: string | null } | null) => void;
+}
+
+export default function ChatPage({ activeSession, onSessionChange }: ChatPageProps = {}) {
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
+  const [loadingSession, setLoadingSession] = useState(false);
   const [modelInfo, setModelInfo] = useState<ModelInfo | null>(null);
   const [attachedFile, setAttachedFile] = useState<{ name: string; dataUrl: string } | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -25,6 +31,51 @@ export default function ChatPage() {
   useEffect(() => {
     api.getModelInfo().then(setModelInfo).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    const targetId = activeSession?.id ?? null;
+    if (!targetId || targetId === sessionIdRef.current) return;
+
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setStreaming(false);
+    sessionIdRef.current = targetId;
+    setLoadingSession(true);
+
+    let cancelled = false;
+    api
+      .getSessionMessages(targetId)
+      .then((resp) => {
+        if (cancelled) return;
+        const loaded: ChatMsg[] = [];
+        for (const m of resp.messages || []) {
+          if ((m.role === "user" || m.role === "assistant") && m.content && m.content.trim()) {
+            loaded.push({ role: m.role, content: m.content });
+          }
+        }
+        setMessages(loaded);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setMessages([{ role: "system", content: `Failed to load session: ${err instanceof Error ? err.message : String(err)}` }]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingSession(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSession?.id]);
+
+  const startNewChat = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setStreaming(false);
+    sessionIdRef.current = null;
+    setMessages([]);
+    onSessionChange?.(null);
+  };
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -113,7 +164,12 @@ export default function ChatPage() {
     try {
       for await (const delta of api.streamChat(history, {
         sessionId: sessionIdRef.current || undefined,
-        onSessionId: (id) => { sessionIdRef.current = id; },
+        onSessionId: (id) => {
+          if (sessionIdRef.current !== id) {
+            sessionIdRef.current = id;
+            onSessionChange?.({ id, title: activeSession?.title ?? null });
+          }
+        },
       })) {
         if (controller.signal.aborted) break;
         assistantContent += delta;
@@ -151,16 +207,42 @@ export default function ChatPage() {
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)]">
       {/* Context bar */}
-      <div className="flex items-center gap-3 px-4 py-2 border-b border-border text-xs text-muted-foreground shrink-0">
-        <span className="font-medium">{modelInfo?.model_short || "—"}</span>
-        {modelInfo?.provider && <span className="opacity-60">via {modelInfo.provider}</span>}
-        <span className="opacity-40">|</span>
-        <span className="text-green-500">● Ready</span>
+      <div className="flex items-center justify-between gap-2 px-4 py-2 border-b border-border text-xs text-muted-foreground shrink-0 overflow-hidden">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 overflow-hidden">
+          <span className="font-medium truncate">{modelInfo?.model_short || "—"}</span>
+          {modelInfo?.provider && <span className="hidden sm:inline opacity-60 truncate">via {modelInfo.provider}</span>}
+          <span className="opacity-40 shrink-0">|</span>
+          {activeSession ? (
+            <span className="text-foreground/80 truncate" title={activeSession.id}>
+              {activeSession.title || activeSession.id.slice(0, 12)}
+            </span>
+          ) : (
+            <span className="text-green-500 shrink-0">● Ready</span>
+          )}
+        </div>
+        {(activeSession || messages.length > 0) && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-6 px-2 text-xs gap-1 shrink-0 text-muted-foreground hover:text-foreground"
+            onClick={startNewChat}
+            title="Start a new chat"
+          >
+            <Plus className="h-3 w-3" />
+            <span>New</span>
+          </Button>
+        )}
       </div>
 
       {/* Messages */}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
-        {messages.length === 0 && (
+        {loadingSession && (
+          <div className="flex items-center justify-center h-full text-muted-foreground gap-2 text-sm">
+            <DnaLoader />
+            <span>Loading session...</span>
+          </div>
+        )}
+        {!loadingSession && messages.length === 0 && (
           <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
             <p className="text-lg font-display mb-2">Hermes Agent</p>
             <p className="text-sm opacity-60">Send a message to start chatting</p>

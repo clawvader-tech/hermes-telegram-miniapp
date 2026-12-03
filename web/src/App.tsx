@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Activity, BarChart3, Bot, Clock, FileText, KeyRound, MessageSquare, Package, Settings, Terminal } from "lucide-react";
+import type { SessionInfo } from "@/lib/api";
 import StatusPage from "@/pages/StatusPage";
 import ChatPage from "@/pages/ChatPage";
 import AgentsPage from "@/pages/AgentsPage";
@@ -26,11 +27,9 @@ const NAV_ITEMS = [
 
 type PageId = (typeof NAV_ITEMS)[number]["id"];
 
-const PAGE_COMPONENTS: Record<PageId, React.FC> = {
-  chat: ChatPage,
+const PAGE_COMPONENTS: Record<Exclude<PageId, "chat" | "sessions">, React.FC> = {
   status: StatusPage,
   agents: AgentsPage,
-  sessions: SessionsPage,
   analytics: AnalyticsPage,
   logs: LogsPage,
   cron: CronPage,
@@ -44,6 +43,7 @@ const FULL_HEIGHT_PAGES = new Set(["chat"]);
 
 export default function App() {
   const [page, setPage] = useState<PageId>("chat");
+  const [activeSession, setActiveSession] = useState<{ id: string; title?: string | null } | null>(null);
   const [animKey, setAnimKey] = useState(0);
   const initialRef = useRef(true);
 
@@ -55,7 +55,16 @@ export default function App() {
     setAnimKey((k) => k + 1);
   }, [page]);
 
-  const PageComponent = PAGE_COMPONENTS[page];
+  const handleResumeSession = (session: SessionInfo) => {
+    const title =
+      session.title && session.title !== "Untitled"
+        ? session.title
+        : session.preview?.slice(0, 60) || null;
+    setActiveSession({ id: session.id, title });
+    setPage("chat");
+  };
+
+  const OtherPage = page !== "chat" && page !== "sessions" ? PAGE_COMPONENTS[page] : null;
   const isFullHeight = FULL_HEIGHT_PAGES.has(page);
 
   return (
@@ -103,12 +112,24 @@ export default function App() {
       </header>
 
       <main
-        key={animKey}
-        className={`relative z-2 mx-auto w-full max-w-[1400px] ${isFullHeight ? "flex-1" : "flex-1 px-6 py-8"}`}
-        style={isFullHeight ? undefined : { animation: "fade-in 150ms ease-out" }}
+        className={`relative z-2 mx-auto w-full max-w-[1400px] ${isFullHeight ? "flex-1" : "hidden"}`}
       >
-        <PageComponent />
+        <ChatPage activeSession={activeSession} onSessionChange={setActiveSession} />
       </main>
+
+      {!isFullHeight && (
+        <main
+          key={animKey}
+          className="relative z-2 mx-auto w-full max-w-[1400px] flex-1 px-6 py-8"
+          style={{ animation: "fade-in 150ms ease-out" }}
+        >
+          {page === "sessions" ? (
+            <SessionsPage onResumeSession={handleResumeSession} />
+          ) : (
+            OtherPage && <OtherPage />
+          )}
+        </main>
+      )}
 
       <footer className="relative z-2 border-t border-border">
         <div className="mx-auto flex max-w-[1400px] items-center justify-between px-6 py-3">

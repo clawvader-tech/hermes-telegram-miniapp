@@ -2109,6 +2109,9 @@ async def chat_completions_proxy(request: Request):
                         "POST", f"{_GW_BASE}/v1/chat/completions",
                         json=body, headers=headers,
                     ) as resp:
+                        gw_sid = resp.headers.get("X-Hermes-Session-Id")
+                        if gw_sid:
+                            yield f"event: session\ndata: {gw_sid}\n\n".encode("utf-8")
                         async for chunk in resp.aiter_bytes():
                             yield chunk
 
