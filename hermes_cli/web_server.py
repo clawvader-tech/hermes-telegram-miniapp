@@ -406,7 +406,10 @@ async def get_sessions(limit: int = 20, offset: int = 0):
             sessions = db.list_sessions_rich(limit=limit, offset=offset)
             total = db.session_count()
             now = time.time()
+            _omit = ("system_prompt", "model_config", "origin_json", "prompt_cache_clock")
             for s in sessions:
+                for k in _omit:
+                    s.pop(k, None)
                 s["is_active"] = (
                     s.get("ended_at") is None
                     and (now - s.get("last_active", s.get("started_at", 0))) < 300
