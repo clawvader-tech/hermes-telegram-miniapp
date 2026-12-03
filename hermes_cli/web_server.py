@@ -25,7 +25,18 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-import yaml
+try:
+    import yaml as _pyyaml
+    _YAML_ERROR: type[Exception] = _pyyaml.YAMLError
+
+    def _safe_load_yaml(text: str) -> Any:
+        return _pyyaml.safe_load(text)
+except ImportError:
+    from ruamel.yaml import YAML as _RuamelYAML
+    from ruamel.yaml.error import YAMLError as _YAML_ERROR
+
+    def _safe_load_yaml(text: str) -> Any:
+        return _RuamelYAML(typ="safe").load(text)
 
 PROJECT_ROOT = Path(__file__).parent.parent.resolve()
 if str(PROJECT_ROOT) not in sys.path:
@@ -1714,11 +1725,14 @@ class SkillToggle(BaseModel):
 
 @app.get("/api/skills")
 async def get_skills():
-    from tools.skills_tool import _find_all_skills
+    try:
+        from tools.skills_tool import find_all_skills
+    except ImportError:
+        from tools.skills_tool import _find_all_skills as find_all_skills
     from hermes_cli.skills_config import get_disabled_skills
     config = load_config()
     disabled = get_disabled_skills(config)
-    skills = _find_all_skills(skip_disabled=True)
+    skills = find_all_skills(skip_disabled=True)
     for s in skills:
         s["enabled"] = s["name"] not in disabled
     return skills
@@ -1789,12 +1803,12 @@ async def get_config_raw():
 @app.put("/api/config/raw")
 async def update_config_raw(body: RawConfigUpdate, _: None = Depends(_require_auth)):
     try:
-        parsed = yaml.safe_load(body.yaml_text)
+        parsed = _safe_load_yaml(body.yaml_text)
         if not isinstance(parsed, dict):
             raise HTTPException(status_code=400, detail="YAML must be a mapping")
         save_config(parsed)
         return {"ok": True}
-    except yaml.YAMLError as e:
+    except _YAML_ERROR as e:
         raise HTTPException(status_code=400, detail=f"Invalid YAML: {e}")
 
 
