@@ -172,6 +172,7 @@ function SessionRow({
   searchQuery,
   isExpanded,
   onToggle,
+  onResume,
   onDelete,
 }: {
   session: SessionInfo;
@@ -179,6 +180,7 @@ function SessionRow({
   searchQuery?: string;
   isExpanded: boolean;
   onToggle: () => void;
+  onResume?: () => void;
   onDelete: () => void;
 }) {
   const [messages, setMessages] = useState<SessionMessage[] | null>(null);
@@ -245,10 +247,25 @@ function SessionRow({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <Badge variant="outline" className="text-[10px]">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Badge variant="outline" className="hidden sm:inline-flex text-[10px]">
             {session.source ?? "local"}
           </Badge>
+          {onResume && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 px-2 text-xs gap-1"
+              aria-label="Resume in chat"
+              onClick={(e) => {
+                e.stopPropagation();
+                onResume();
+              }}
+            >
+              <MessageSquare className="h-3 w-3" />
+              <span>Chat</span>
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="icon"
@@ -266,6 +283,14 @@ function SessionRow({
 
       {isExpanded && (
         <div className="border-t border-border bg-background/50 p-4">
+          {onResume && (
+            <div className="flex justify-end mb-3">
+              <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs gap-1.5" onClick={onResume}>
+                <MessageSquare className="h-3 w-3" />
+                Continue in Chat
+              </Button>
+            </div>
+          )}
           {loading && (
             <div className="flex items-center justify-center py-8">
               <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
@@ -286,7 +311,11 @@ function SessionRow({
   );
 }
 
-export default function SessionsPage() {
+export default function SessionsPage({
+  onResumeSession,
+}: {
+  onResumeSession?: (session: SessionInfo) => void;
+} = {}) {
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
@@ -429,6 +458,7 @@ export default function SessionsPage() {
                 onToggle={() =>
                   setExpandedId((prev) => (prev === s.id ? null : s.id))
                 }
+                onResume={onResumeSession ? () => onResumeSession(s) : undefined}
                 onDelete={() => handleDelete(s.id)}
               />
             ))}
