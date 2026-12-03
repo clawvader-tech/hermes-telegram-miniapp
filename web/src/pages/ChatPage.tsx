@@ -149,13 +149,13 @@ export default function ChatPage() {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)]">
+    <div className="flex flex-col flex-1 min-h-0">
       {/* Context bar */}
-      <div className="flex items-center gap-3 px-4 py-2 border-b border-border text-xs text-muted-foreground shrink-0">
-        <span className="font-medium">{modelInfo?.model_short || "—"}</span>
-        {modelInfo?.provider && <span className="opacity-60">via {modelInfo.provider}</span>}
-        <span className="opacity-40">|</span>
-        <span className="text-green-500">● Ready</span>
+      <div className="flex items-center gap-2 sm:gap-3 px-4 py-2 border-b border-border text-xs text-muted-foreground shrink-0 overflow-hidden">
+        <span className="font-medium truncate">{modelInfo?.model_short || "—"}</span>
+        {modelInfo?.provider && <span className="opacity-60 truncate">via {modelInfo.provider}</span>}
+        <span className="opacity-40 shrink-0">|</span>
+        <span className="text-green-500 shrink-0">● Ready</span>
       </div>
 
       {/* Messages */}
@@ -213,7 +213,10 @@ export default function ChatPage() {
       )}
 
       {/* Input bar */}
-      <div className="flex items-end gap-2 px-4 py-3 border-t border-border shrink-0">
+      <div
+        className="flex items-end gap-2 px-4 pt-3 border-t border-border shrink-0"
+        style={{ paddingBottom: "calc(0.75rem + var(--app-safe-bottom))" }}
+      >
         <Button variant="ghost" size="icon" className="shrink-0 h-9 w-9" onClick={handleFileAttach}>
           <Paperclip className="h-4 w-4" />
         </Button>

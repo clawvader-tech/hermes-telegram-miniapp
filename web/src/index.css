@@ -48,6 +48,19 @@
   --font-compressed: "RulesCompressed", Arial, sans-serif;
 }
 
+/* ---- Telegram Mini App safe-area & viewport tokens ---- */
+:root {
+  --app-safe-top: calc(
+    var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px)) +
+    var(--tg-content-safe-area-inset-top, 0px)
+  );
+  --app-safe-bottom: calc(
+    var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) +
+    var(--tg-content-safe-area-inset-bottom, 0px)
+  );
+  --app-height: var(--tg-viewport-stable-height, 100dvh);
+}
+
 /* ---- Global body ---- */
 body {
   margin: 0;
